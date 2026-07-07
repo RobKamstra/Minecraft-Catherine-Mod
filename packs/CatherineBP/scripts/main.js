@@ -12,7 +12,13 @@
 //   - Ring the top: reach the golden platform to win.
 // ============================================================
 
-import { world, system, ItemStack } from "@minecraft/server";
+import {
+  world,
+  system,
+  ItemStack,
+  InputButton,
+  ButtonState,
+} from "@minecraft/server";
 import { ActionFormData, MessageFormData } from "@minecraft/server-ui";
 
 // ---------- Tunables ----------
@@ -30,6 +36,8 @@ const BLOCKS = {
 
 const MOVABLE = [BLOCKS.cloud, BLOCKS.ice, BLOCKS.cracked];
 const TOWER_TYPES = [BLOCKS.cloud, BLOCKS.ice, BLOCKS.cracked, BLOCKS.heavy];
+// Blocks you can hang from by their top edge. Ice is too slippery!
+const GRABBABLE = [BLOCKS.cloud, BLOCKS.cracked, BLOCKS.heavy, BLOCKS.goal];
 
 const DIFFICULTY = {
   easy: {
@@ -343,6 +351,7 @@ function buildTower(player, diffName) {
   }
 
   // Move the player to the start.
+  hangs.clear();
   try {
     player.teleport({
       x: x0 + Math.floor(width / 2) + 0.5,
@@ -390,6 +399,7 @@ function removeTower(quiet) {
   }
   game = null;
   pendingCracked.clear();
+  hangs.clear();
   saveState();
   if (!quiet) announce("§7The dream fades away... the tower is gone.");
 }
@@ -399,6 +409,35 @@ function endGame(message) {
   game.active = false;
   saveState();
   if (message) announce(message);
+}
+
+// ---------- Cracked blocks ----------
+
+// Start the crumble timer on a cracked block (stood on OR hung from).
+function armCracked(x, y, z) {
+  if (!inRegion(x, y, z)) return;
+  const b = getBlockSafe(x, y, z);
+  if (!b || b.typeId !== BLOCKS.cracked) return;
+  const k = key(x, y, z);
+  if (pendingCracked.has(k)) return;
+  pendingCracked.set(k, tick + CRACKED_BREAK_DELAY);
+  soundAll("note.snare", { pitch: 0.7, volume: 0.8 });
+  particlesAt(x, y, z);
+}
+
+function resolveCracked() {
+  for (const [k, at] of pendingCracked) {
+    if (tick >= at) {
+      pendingCracked.delete(k);
+      const [x, y, z] = k.split(",").map(Number);
+      const b = getBlockSafe(x, y, z);
+      if (b && b.typeId === BLOCKS.cracked) {
+        setBlockSafe(x, y, z, BLOCKS.air);
+        particlesAt(x, y, z);
+        soundAll("dig.gravel", { volume: 0.7 });
+      }
+    }
+  }
 }
 
 // ---------- Push / pull mechanic ----------
@@ -507,6 +546,226 @@ function tryMoveBlock(player, block, pull) {
   }
 }
 
+// ---------- Ledge hang & shimmy ----------
+//
+// The other signature Catherine move: fall past the top edge of a
+// block and you grab it automatically. While hanging:
+//   - look left/right (+ push the stick) to shimmy along the face,
+//     around convex corners and into concave corners,
+//   - press JUMP to climb up onto the block,
+//   - press SNEAK to let go.
+// Ice is too slippery to grab!
+//
+// A hang is { bx,by,bz : the grabbed block, mx,mz : outward face
+// normal (block -> player), t : sideways offset along the face }.
+
+const HANG_SPEED = 0.13;
+const hangs = new Map(); // player.id -> hang state
+const regrabAt = new Map(); // player.id -> fine tick when regrab allowed
+let fineTick = 0;
+
+function airAt(x, y, z) {
+  const b = getBlockSafe(x, y, z);
+  return b !== undefined && b.typeId === BLOCKS.air;
+}
+
+function grabbableAt(x, y, z) {
+  const b = getBlockSafe(x, y, z);
+  return (
+    b !== undefined && GRABBABLE.includes(b.typeId) && inRegion(x, y, z)
+  );
+}
+
+function hangPos(h) {
+  // tangent axis = (-mz, mx)
+  return {
+    x: h.bx + 0.5 + h.mx * 0.85 - h.mz * h.t,
+    y: h.by - 0.5,
+    z: h.bz + 0.5 + h.mz * 0.85 + h.mx * h.t,
+  };
+}
+
+function releaseHang(player, cooldownTicks) {
+  hangs.delete(player.id);
+  regrabAt.set(player.id, fineTick + cooldownTicks);
+}
+
+function tryGrab(player) {
+  if ((regrabAt.get(player.id) || 0) > fineTick) return;
+  let vy;
+  try {
+    if (player.isOnGround || player.isFlying) return;
+    vy = player.getVelocity().y;
+  } catch (e) {
+    return;
+  }
+  if (vy > -0.15) return; // only grab while clearly falling
+
+  const loc = player.location;
+  const hy = Math.floor(loc.y + 1.4); // hand height
+  const pcx = Math.floor(loc.x);
+  const pcz = Math.floor(loc.z);
+  const dirs = [
+    { x: 1, z: 0 },
+    { x: -1, z: 0 },
+    { x: 0, z: 1 },
+    { x: 0, z: -1 },
+  ];
+  for (const d of dirs) {
+    const bx = pcx + d.x;
+    const bz = pcz + d.z;
+    if (!grabbableAt(bx, hy, bz)) continue;
+    if (!airAt(bx, hy + 1, bz)) continue; // top edge must be exposed
+
+    // How close is the player to this face?
+    const mx = -d.x;
+    const mz = -d.z;
+    const relx = loc.x - (bx + 0.5);
+    const relz = loc.z - (bz + 0.5);
+    const out = relx * mx + relz * mz; // distance out from the face
+    const lat = -relx * mz + relz * mx; // sideways along the face
+    if (out < 0.4 || out > 1.2 || Math.abs(lat) > 0.6) continue;
+
+    const h = {
+      bx,
+      by: hy,
+      bz,
+      mx,
+      mz,
+      t: Math.max(-0.45, Math.min(0.45, lat)),
+      ticks: 0,
+    };
+    hangs.set(player.id, h);
+    try {
+      player.teleport(hangPos(h));
+      player.playSound("step.stone");
+    } catch (e) {}
+    armCracked(bx, hy, bz); // hanging on a cracked block starts its timer!
+    return;
+  }
+}
+
+// Move the hang to a (possibly new) block/face, keeping the player's
+// current spot as the anchor so transitions feel continuous.
+function switchHang(player, h, bx, by, bz, mx, mz) {
+  const pos = hangPos(h);
+  h.bx = bx;
+  h.by = by;
+  h.bz = bz;
+  h.mx = mx;
+  h.mz = mz;
+  const relx = pos.x - (bx + 0.5);
+  const relz = pos.z - (bz + 0.5);
+  const lat = -relx * mz + relz * mx;
+  h.t = Math.max(-0.45, Math.min(0.45, lat));
+  try {
+    player.playSound("step.stone", { volume: 0.4, pitch: 1.2 });
+  } catch (e) {}
+  armCracked(bx, by, bz);
+}
+
+function shimmy(player, h, sign) {
+  const nt = h.t + HANG_SPEED * sign;
+  if (Math.abs(nt) <= 0.45) {
+    h.t = nt;
+    return;
+  }
+  // We hit the edge of the face. e = direction of travel.
+  const ex = -h.mz * sign;
+  const ez = h.mx * sign;
+  const cx = h.bx + h.mx + ex; // the cell beside the player
+  const cz = h.bz + h.mz + ez;
+
+  // 1. Concave corner: a block right beside the player - turn to it.
+  if (grabbableAt(cx, h.by, cz) && airAt(cx, h.by + 1, cz)) {
+    switchHang(player, h, cx, h.by, cz, -ex, -ez);
+    return;
+  }
+  if (!airAt(cx, h.by, cz)) return; // odd blockage - stop at the edge
+
+  // 2. Straight: slide onto the neighbouring block of the same face.
+  const nx = h.bx + ex;
+  const nz = h.bz + ez;
+  if (grabbableAt(nx, h.by, nz) && airAt(nx, h.by + 1, nz)) {
+    switchHang(player, h, nx, h.by, nz, h.mx, h.mz);
+    return;
+  }
+
+  // 3. Convex corner: wrap around onto the side face of this block.
+  if (airAt(nx, h.by, nz)) {
+    switchHang(player, h, h.bx, h.by, h.bz, ex, ez);
+  }
+}
+
+function updateHang(player, h) {
+  h.ticks++;
+
+  // Support crumbled away, or was pushed/pulled? Then we fall.
+  if (!grabbableAt(h.bx, h.by, h.bz)) {
+    releaseHang(player, 0);
+    return;
+  }
+
+  // Sneak = let go.
+  try {
+    if (player.isSneaking) {
+      releaseHang(player, 8);
+      return;
+    }
+  } catch (e) {}
+
+  // Read input: jump to climb, stick pushed = wants to shimmy.
+  let jump = false;
+  let wantsMove = true; // fallback: shimmy purely by look direction
+  try {
+    jump =
+      player.inputInfo.getButtonState(InputButton.Jump) ===
+      ButtonState.Pressed;
+    const mv = player.inputInfo.getMovementVector();
+    wantsMove = Math.abs(mv.x) + Math.abs(mv.y) > 0.25;
+  } catch (e) {}
+
+  // Climb up onto the block.
+  if (jump && h.ticks > 4) {
+    if (airAt(h.bx, h.by + 1, h.bz) && airAt(h.bx, h.by + 2, h.bz)) {
+      const top = { x: h.bx + 0.5, y: h.by + 1, z: h.bz + 0.5 };
+      releaseHang(player, 20);
+      try {
+        player.teleport(top);
+        player.playSound("random.pop");
+      } catch (e) {}
+      return;
+    }
+  }
+
+  // Shimmy toward where the player is looking.
+  if (wantsMove && h.ticks > 2) {
+    try {
+      const v = player.getViewDirection();
+      const s = -v.x * h.mz + v.z * h.mx; // look component along the face
+      if (Math.abs(s) > 0.2) shimmy(player, h, Math.sign(s));
+    } catch (e) {}
+  }
+
+  // Hold the player against the face (cancels gravity).
+  try {
+    player.teleport(hangPos(h));
+  } catch (e) {}
+}
+
+system.runInterval(() => {
+  fineTick++;
+  if (!game) {
+    if (hangs.size > 0) hangs.clear();
+    return;
+  }
+  for (const player of world.getAllPlayers()) {
+    const h = hangs.get(player.id);
+    if (h) updateHang(player, h);
+    else tryGrab(player);
+  }
+}, 1);
+
 // ---------- Menu ----------
 
 function showHelp(player) {
@@ -519,11 +778,15 @@ function showHelp(player) {
         "   §7- Tap a block: PUSH it away.\n" +
         "   §7- Sneak + tap: PULL it toward you.\n" +
         "   Pull a block out of the wall to make a new step!\n\n" +
-        "§b3.§r Special blocks:\n" +
-        "   §bIce§r slides until it hits something.\n" +
-        "   §6Mud bricks§r crumble after you stand on them - keep moving!\n" +
+        "§b3.§r Fall off? §dGrab the edge!§r You catch block edges automatically while falling. While hanging:\n" +
+        "   §7- Look left or right (and push the stick) to slide along the edge, even around corners!\n" +
+        "   §7- Press JUMP to climb up.\n" +
+        "   §7- Press SNEAK to let go.\n\n" +
+        "§b4.§r Special blocks:\n" +
+        "   §bIce§r slides until it hits something, and is too slippery to grab.\n" +
+        "   §6Mud bricks§r crumble after you stand on them (or hang from them!) - keep moving!\n" +
         "   §8Iron§r is too heavy to move. Go around!\n\n" +
-        "§b4.§r On Deep Sleep and NIGHTMARE the tower crumbles from the bottom. Climb faster than it falls!\n\n" +
+        "§b5.§r On Deep Sleep and NIGHTMARE the tower crumbles from the bottom. Climb faster than it falls!\n\n" +
         "Good luck, little sheep. Baaa!"
     )
     .button1("Baaa! (Got it)")
@@ -604,6 +867,7 @@ function caught(player) {
   game.active = false;
   saveState();
   bigTitle("§4The Nightmare caught you...", "§7Baa... try again!", "mob.enderdragon.growl");
+  hangs.delete(player.id);
   try {
     player.teleport({
       x: game.x0 + Math.floor(game.width / 2) + 0.5,
@@ -643,6 +907,7 @@ function crumbleLayer() {
 
 system.runInterval(() => {
   tick += 10;
+  resolveCracked();
   if (!game || !game.active) return;
 
   const diff = DIFFICULTY[game.diff];
@@ -705,33 +970,7 @@ system.runInterval(() => {
     }
 
     // Cracked blocks crumble after being stood on.
-    const below = getBlockSafe(px, py - 1, pz);
-    if (
-      below &&
-      below.typeId === BLOCKS.cracked &&
-      inRegion(px, py - 1, pz)
-    ) {
-      const k = key(px, py - 1, pz);
-      if (!pendingCracked.has(k)) {
-        pendingCracked.set(k, tick + CRACKED_BREAK_DELAY);
-        player.playSound("note.snare", { pitch: 0.7 });
-        particlesAt(px, py - 1, pz);
-      }
-    }
-  }
-
-  // Resolve scheduled cracked-block breaks.
-  for (const [k, at] of pendingCracked) {
-    if (tick >= at) {
-      pendingCracked.delete(k);
-      const [x, y, z] = k.split(",").map(Number);
-      const b = getBlockSafe(x, y, z);
-      if (b && b.typeId === BLOCKS.cracked) {
-        setBlockSafe(x, y, z, BLOCKS.air);
-        particlesAt(x, y, z);
-        soundAll("dig.gravel", { volume: 0.7 });
-      }
-    }
+    armCracked(px, py - 1, pz);
   }
 }, 10);
 
