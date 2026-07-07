@@ -36,8 +36,16 @@ const BLOCKS = {
 
 const MOVABLE = [BLOCKS.cloud, BLOCKS.ice, BLOCKS.cracked];
 const TOWER_TYPES = [BLOCKS.cloud, BLOCKS.ice, BLOCKS.cracked, BLOCKS.heavy];
-// Blocks you can hang from by their top edge. Ice is too slippery!
-const GRABBABLE = [BLOCKS.cloud, BLOCKS.cracked, BLOCKS.heavy, BLOCKS.goal];
+// Blocks you can hang from by their top edge. Ice included - in
+// Catherine, hanging from ice is how you avoid slipping on it
+// (the "Ice Evasion" technique).
+const GRABBABLE = [
+  BLOCKS.cloud,
+  BLOCKS.ice,
+  BLOCKS.cracked,
+  BLOCKS.heavy,
+  BLOCKS.goal,
+];
 
 const DIFFICULTY = {
   easy: {
@@ -554,7 +562,6 @@ function tryMoveBlock(player, block, pull) {
 //     around convex corners and into concave corners,
 //   - press JUMP to climb up onto the block,
 //   - press SNEAK to let go.
-// Ice is too slippery to grab!
 //
 // A hang is { bx,by,bz : the grabbed block, mx,mz : outward face
 // normal (block -> player), t : sideways offset along the face }.
@@ -783,7 +790,7 @@ function showHelp(player) {
         "   §7- Press JUMP to climb up.\n" +
         "   §7- Press SNEAK to let go.\n\n" +
         "§b4.§r Special blocks:\n" +
-        "   §bIce§r slides until it hits something, and is too slippery to grab.\n" +
+        "   §bIce§r slides until it hits something. Slippery to walk on - hang from it instead!\n" +
         "   §6Mud bricks§r crumble after you stand on them (or hang from them!) - keep moving!\n" +
         "   §8Iron§r is too heavy to move. Go around!\n\n" +
         "§b5.§r On Deep Sleep and NIGHTMARE the tower crumbles from the bottom. Climb faster than it falls!\n\n" +

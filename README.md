@@ -17,7 +17,7 @@ away beneath you. With sheep, of course. Baaa!
 | Climb a tower of blocks in your nightmares | A generated **Nightmare Tower** with a zigzag ledge path |
 | Push & pull blocks to make steps | The **Sheep's Crook**: tap a block to push, sneak + tap to pull it out of the tower face |
 | Hang from block edges and shimmy around corners | Fall past an edge and you **grab it automatically**; look sideways to shimmy (around corners too!), jump to climb up, sneak to let go |
-| Ice blocks slide | **Packed ice** slides until it hits something — and is too slippery to hang from |
+| Ice blocks slide | **Packed ice** slides until it hits something; slippery to walk on, but you can hang from it ("Ice Evasion") |
 | Cracked blocks collapse behind you | **Mud brick** blocks crumble ~2 seconds after you stand on them |
 | Heavy blocks can't be moved alone | **Iron blocks** are immovable — route around them |
 | The tower collapses from below as you climb | Bottom layers crumble away on a timer (Normal & Nightmare) |
@@ -44,7 +44,7 @@ Three difficulties from the in-game menu:
 4. Fall off? You **grab block edges automatically** while falling, just
    like in Catherine. While hanging: look left/right (with the stick
    pushed) to shimmy along the edge — around corners too — press **jump**
-   to climb up, or **sneak** to let go. Ice is too slippery to grab!
+   to climb up, or **sneak** to let go.
 5. Reach the golden platform at the top to escape the nightmare!
 
 Chat commands also work: `!climb easy`, `!climb`, `!climb nightmare`,
