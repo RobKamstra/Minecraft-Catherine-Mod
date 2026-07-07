@@ -1,0 +1,28 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Catherine's Nightmare Tower",
+    "description": "Climb the crumbling Nightmare Tower! Push and pull dream blocks to build your path to the top before it falls away. Inspired by the block-puzzle climbing of Catherine. Baaa!",
+    "uuid": "89ee95d2-2d58-4e37-a5c4-d92fd763b986",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 30]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "55a9de34-657e-40ae-914f-f28efd3bc529",
+      "version": [1, 0, 0]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "cf6dfe1e-c850-4faa-961a-5036080f720e",
+      "version": [1, 0, 0],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "1.14.0" },
+    { "module_name": "@minecraft/server-ui", "version": "1.3.0" }
+  ]
+}

@@ -1,0 +1,27 @@
+name: Build .mcaddon
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate manifest and script syntax
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('packs/CatherineBP/manifest.json'))"
+          cp packs/CatherineBP/scripts/main.js /tmp/main.mjs
+          node --check /tmp/main.mjs
+
+      - name: Build add-on
+        run: ./build.sh
+
+      - name: Upload add-on
+        uses: actions/upload-artifact@v4
+        with:
+          name: Catherine-Nightmare-Tower
+          path: dist/Catherine-Nightmare-Tower.mcaddon
