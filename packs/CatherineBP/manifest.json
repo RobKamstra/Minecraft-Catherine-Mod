@@ -4,7 +4,7 @@
     "name": "Catherine's Nightmare Tower",
     "description": "Climb the crumbling Nightmare Tower! Push and pull dream blocks to build your path to the top before it falls away. Inspired by the block-puzzle climbing of Catherine. Baaa!",
     "uuid": "89ee95d2-2d58-4e37-a5c4-d92fd763b986",
-    "version": [1, 1, 0],
+    "version": [1, 2, 0],
     "min_engine_version": [1, 21, 60]
   },
   "modules": [

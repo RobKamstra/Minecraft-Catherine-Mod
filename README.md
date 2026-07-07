@@ -17,11 +17,19 @@ away beneath you. With sheep, of course. Baaa!
 | Climb a tower of blocks in your nightmares | A generated **Nightmare Tower** with a zigzag ledge path |
 | Push & pull blocks to make steps | The **Sheep's Crook**: tap a block to push, sneak + tap to pull it out of the tower face |
 | Hang from block edges and shimmy around corners | Fall past an edge and you **grab it automatically**; look sideways to shimmy (around corners too!), jump to climb up, sneak to let go |
+| Blocks stay up while an edge touches another block (the "Edge principle") | **Full block gravity**: face *or* edge contact keeps a block up; the tower's back wall is the anchored core; unsupported blocks (and whole structures) fall — bridges, Toppler collapses and Controlled Demolition all work |
 | Ice blocks slide | **Packed ice** slides until it hits something; slippery to walk on, but you can hang from it ("Ice Evasion") |
-| Cracked blocks collapse behind you | **Mud brick** blocks crumble ~2 seconds after you stand on them |
-| Heavy blocks can't be moved alone | **Iron blocks** are immovable — route around them |
+| Cracked blocks collapse behind you | **Mud brick** blocks crumble ~2 seconds after you stand (or hang!) on them |
+| Heavy blocks move slowly | **Iron blocks** move after a strained "Hnnngh..." delay; **obsidian** never moves |
+| Spring blocks launch you upward | **Slime blocks** fling you ~5 blocks up — and you can reposition them |
+| Bomb blocks crack their neighbours | **TNT**: step on it to light a 3 s fuse, then run — the blast cracks cloud blocks, destroys cracked ones, and chains |
+| Monster blocks move on their own | **Sculk blocks** wander the tower; step on one to tame it |
+| Mystery blocks hide their true form | **Purpur blocks** morph into a random block type underfoot |
+| Trap blocks deploy spikes | **Magma blocks** (kid-gentle): spikes shove you off — sneak to tip-toe across |
 | The tower collapses from below as you climb | Bottom layers crumble away on a timer (Normal & Nightmare) |
-| Reach the top to survive the night | Reach the **golden platform and bell** — fireworks! |
+| Landings with checkpoints | Glowing **sea-lantern landings** every 8 levels — the nightmare returns you to your highest one |
+| Techniques taught at the Stray Sheep | **Techniques School** in the Dream Compass menu: 9 playable mini-lessons, from Step Up to Toppler |
+| Reach the top to survive the night | Reach the **golden platform and bell** — fireworks, your climb time and move count! |
 | Everyone is a sheep | Named sheep friends wait at the base 🐑 |
 
 Three difficulties from the in-game menu:

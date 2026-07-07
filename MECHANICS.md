@@ -36,15 +36,16 @@ Legend: ✅ implemented · 🟡 partial / adapted · ❌ not yet · ➖ intentio
 |---|---|---|---|
 | 1 | White (normal) block | ✅ | Quartz "cloud" blocks |
 | 2 | Immovable block | ✅ | Iron blocks (cannot be pushed/pulled) |
-| 3 | Heavy / Dark block (moves slowly) | 🟡 | Merged into the immovable iron block for simplicity; a true slow-move block is possible later |
+| 3 | Heavy / Dark block (moves slowly) | ✅ | Iron blocks: the Crook moves them after a strained delay ("Hnnngh...") |
 | 4 | Cracked block (crumbles after being stepped on) | ✅ | Mud bricks; hanging from one also starts its timer |
 | 5 | Ice block (slide when moved; you slip on them) | ✅ | Packed ice: slides until blocked when pushed/pulled; naturally slippery to walk on; grabbable |
-| 6 | Spring block (launches you ~5 blocks up) | ❌ | Planned — easy with levitation/knockback |
-| 7 | Trap block (spikes, instant death) | ❌ | Skipped for kid-friendliness; a gentle "bouncy denial" version is possible |
-| 8 | Bomb block (explodes, cracks neighbours) | ❌ | Planned (visual explosion, converts neighbours to cracked mud bricks) |
-| 9 | Monster block (moves on its own, can shake you off) | ❌ | Planned for a "nightmare boss" update |
-| 10 | Mystery block (reveals its true type when stepped on) | ❌ | Planned — trivial once more types exist |
+| 6 | Spring block (launches you ~5 blocks up) | ✅ | Slime blocks: standing on one launches you skyward; movable to where you need a boost |
+| 7 | Trap block (spikes, instant death) | 🟡 | Magma blocks, kid-gentle: spikes shove you off (small sting); sneaking tip-toes across |
+| 8 | Bomb block (explodes, cracks neighbours) | ✅ | TNT: stepping on it lights a 3 s fuse; blast cracks cloud blocks, destroys cracked ones, chains to other bombs |
+| 9 | Monster block (moves on its own, can shake you off) | ✅ | Sculk blocks wander on their own; step on one to tame it into a cloud block; can't be grabbed or moved |
+| 10 | Mystery block (reveals its true type when stepped on) | ✅ | Purpur blocks morph into a random type underfoot |
 | 11 | Black Hole block (destroys what lands on it) | ➖ | Too punishing for the target audience |
+| — | Immovable block (never moves) | ✅ | Obsidian (previously iron played this role) |
 
 ## Stage systems
 
@@ -52,23 +53,24 @@ Legend: ✅ implemented · 🟡 partial / adapted · ❌ not yet · ➖ intentio
 |---|---|---|---|
 | 1 | Tower collapses from below as you climb | ✅ | Bottom layer crumbles on a timer (Normal/Nightmare) |
 | 2 | Reach the top to clear the stage | ✅ | Golden platform + bell, fireworks on victory |
-| 3 | Block gravity: blocks stay up only while an edge touches another block (the "Edge" principle — enables Toppler, Timber, Controlled Demolition, Bracing, Fall Dodger) | ❌ | Blocks float Minecraft-style. This is the biggest physics divergence; a support-simulation is a possible v2 flagship feature |
+| 3 | Block gravity: blocks stay up only while an edge touches another block (the "Edge" principle — enables Toppler, Timber, Controlled Demolition, Bracing, Fall Dodger) | ✅ | Implemented: face **or edge** contact keeps a block up, the tower's back wall is the anchored core, unsupported blocks fall (whole structures collapse intact, one level per settle step) |
 | 4 | Boss chasing you up the tower with attacks | ❌ | Top of the v2 list |
 | 5 | Other climbers (sheep) on the tower | 🟡 | Named sheep spawn at the base; they don't actually climb/compete |
 | 6 | Stage items (Energy Drink = jump 2 up, Pillow = extra retry, etc.) | ❌ | Retries are already free; Energy Drink would be easy (jump boost pickup) |
-| 7 | Landings/checkpoints between stages | ❌ | One continuous climb per tower; checkpoints possible for taller towers |
-| 8 | Score, time bonus, medals | ❌ | Not planned for v1; a climb timer would be a nice touch |
-| 9 | Difficulty levels | ✅ | Easy Dream / Deep Sleep / NIGHTMARE (height, gaps, crumble speed) |
+| 7 | Landings/checkpoints between stages | ✅ | Glowing sea-lantern landings every 8 levels; the nightmare returns you to your highest landing |
+| 8 | Score, time bonus, medals | 🟡 | Climb time + block-move count announced on victory; no medals |
+| 9 | Difficulty levels | ✅ | Easy Dream / Deep Sleep / NIGHTMARE (height, gaps, special-block mix, crumble speed) |
+| 10 | Technique tutorials at landings | ✅ | **Techniques School** in the Dream Compass menu: 9 playable mini-lessons (Step Up, Pyramid, Flying Bridge, Spider, Corner Spider, Ice Evasion, Sproing, Controlled Explosion, Toppler) |
 
 ## Named techniques — do they work here?
 
 The in-game techniques taught at the Stray Sheep are *strategies* built
-from the base moves, not separate moves. With the move set above, these
-work today: Pyramid, Slide, Pull Down, Tornado, Bridge, Flying Bridge,
-Spider, Wall Spider, Corner Spider, Back Spider, Cutout, Ice Evasion,
-Geronimo, Inazuma (hang-climb along lined-up blocks).
+from the base moves, not separate moves. With the move set, gravity and
+block types above, all of these now work: Pyramid, Slide, Pull Down,
+Tornado, Bridge, Flying Bridge, Spider, Wall Spider, Corner Spider,
+Back Spider, Cutout, Cut Across, Ice Evasion, Ice Pulling, Geronimo,
+Inazuma, Toppler, Controlled Demolition, Timber, Fall Dodger, Bracing,
+Uprooting, Sproing, Controlled Explosion, Bombs Away.
 
-These need block-gravity (system #3) and don't work yet: Toppler,
-Controlled Demolition, Timber, Fall Dodger, Bracing, Uprooting, Cut
-Across. These need the missing block types: Sproing (spring blocks),
-Controlled Explosion / Bombs Away (bomb blocks).
+Nine of them have guided practice stages in the **Techniques School**
+(Dream Compass → Techniques School).
