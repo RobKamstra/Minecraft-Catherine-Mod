@@ -510,6 +510,26 @@ function buildTower(player, diffName) {
     });
   } catch (e) {}
 
+  // An optional nightmare boss, if the kids configured one.
+  const bossMode = getBossMode();
+  if (bossMode !== "off") {
+    const idx =
+      bossMode === "random"
+        ? randInt(BOSSES.length)
+        : Math.min(Math.max(parseInt(bossMode) || 0, 0), BOSSES.length - 1);
+    game.boss = { idx, y: baseY };
+    bossNextAttack = tick + 400; // a moment of peace before the first attack
+    bossNextRise = tick + (BOSS_RISE_PERIOD[diffName] || 170);
+    bossNextRoar = tick + 200;
+    system.runTimeout(() => {
+      if (!game || !game.active || !game.boss) return;
+      spawnBossEntity();
+      const def = BOSSES[game.boss.idx];
+      bigTitle("§4" + def.name + "!", "§c" + def.desc, "mob.enderdragon.growl");
+      announce("§4" + def.name + "§c climbs out of the depths behind you...");
+    }, 90);
+  }
+
   saveState();
 
   // Countdown!
@@ -557,6 +577,7 @@ function removeBuild(quiet) {
   fuses.clear();
   pendingHeavy.clear();
   hangs.clear();
+  despawnBoss(false);
   saveState();
   if (!quiet) announce("§7The dream fades away... the tower is gone.");
 }
@@ -564,6 +585,7 @@ function removeBuild(quiet) {
 function endGame(message) {
   if (!game) return;
   game.active = false;
+  despawnBoss(false);
   saveState();
   if (message) announce(message);
 }
@@ -1238,6 +1260,10 @@ function win(player) {
   game.won = true;
   hangs.delete(player.id);
   saveState();
+  if (game.boss) {
+    despawnBoss(true);
+    announce("§dThe nightmare flees! Baaa!");
+  }
 
   if (game.kind === "tutorial") {
     const t = TUTORIALS[game.tut] || { name: "?" };
@@ -1292,11 +1318,16 @@ function win(player) {
   }
 }
 
-function caught(player) {
+function caught(player, byName) {
   if (!game || !game.active) return;
   game.active = false;
   saveState();
-  bigTitle("§4The Nightmare caught you...", "§7Baa... try again!", "mob.enderdragon.growl");
+  bigTitle(
+    byName ? "§4" + byName + " caught you!" : "§4The Nightmare caught you...",
+    "§7Baa... try again!",
+    "mob.enderdragon.growl"
+  );
+  despawnBoss(false);
   hangs.delete(player.id);
 
   // Return to the highest landing checkpoint that still exists.
@@ -1375,6 +1406,9 @@ system.runInterval(() => {
   if (active && diff.growl && tick % 300 === 0) {
     soundAll("mob.enderdragon.growl", { volume: 0.4, pitch: 0.8 });
   }
+
+  // The boss climbs, roars, attacks and maybe catches someone.
+  if (active && game.kind === "tower" && game.boss) updateBoss();
 
   for (const player of world.getAllPlayers()) {
     const loc = player.location;
@@ -1670,6 +1704,315 @@ function buildTutorial(player, index) {
   });
 }
 
+// ---------- Bosses ----------
+//
+// Each Catherine stage ends with a nightmare chasing you up the
+// tower. Ours are optional (Dream Compass -> Boss Settings, off by
+// default) and built from peaceful-safe mobs. A boss clings to the
+// tower face, rises after you, telegraphs an attack on the blocks
+// around you, and if it reaches you the climb is over.
+
+function shuffleBlockAway(x, y, z) {
+  const b = getBlockSafe(x, y, z);
+  if (!b) return;
+  const t = b.typeId;
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ].sort(() => Math.random() - 0.5);
+  for (const [dx, dz] of dirs) {
+    if (inRegion(x + dx, y, z + dz) && cellFree(x + dx, y, z + dz)) {
+      setBlockSafe(x, y, z, BLOCKS.air);
+      setBlockSafe(x + dx, y, z + dz, t);
+      return;
+    }
+  }
+}
+
+const BOSSES = [
+  {
+    name: "The Grumpy Fist",
+    desc: "SMASHES blocks into cracked crumbs",
+    entity: "minecraft:iron_golem",
+    attackPeriod: 240,
+    targets: [BLOCKS.cloud, BLOCKS.mystery],
+    count: 2,
+    sound: "random.anvil_land",
+    apply: (x, y, z) => setBlockSafe(x, y, z, BLOCKS.cracked),
+  },
+  {
+    name: "The Hungry Beast",
+    desc: "EATS blocks whole. Burp!",
+    entity: "minecraft:goat",
+    attackPeriod: 260,
+    targets: [BLOCKS.cloud, BLOCKS.cracked, BLOCKS.ice, BLOCKS.spring],
+    count: 1,
+    sound: "random.burp",
+    apply: (x, y, z) => setBlockSafe(x, y, z, BLOCKS.air),
+  },
+  {
+    name: "The Frost Bride",
+    desc: "FREEZES blocks into slippery ice",
+    entity: "minecraft:snow_golem",
+    attackPeriod: 240,
+    targets: [BLOCKS.cloud, BLOCKS.cracked, BLOCKS.mystery],
+    count: 2,
+    sound: "random.glass",
+    apply: (x, y, z) => setBlockSafe(x, y, z, BLOCKS.ice),
+  },
+  {
+    name: "Your Shadow",
+    desc: "SHUFFLES blocks out of place",
+    entity: "minecraft:sheep",
+    attackPeriod: 220,
+    targets: MOVABLE,
+    count: 1,
+    sound: "tile.piston.out",
+    apply: shuffleBlockAway,
+  },
+];
+
+const BOSS_RISE_PERIOD = { easy: 220, normal: 170, nightmare: 130 };
+const BOSS_PROP = "catherine:bossMode";
+
+let bossId = null;
+let bossNextAttack = 0;
+let bossNextRise = 0;
+let bossNextRoar = 0;
+
+function getBossMode() {
+  try {
+    const v = world.getDynamicProperty(BOSS_PROP);
+    if (typeof v === "string" && v.length > 0) return v;
+  } catch (e) {}
+  return "off";
+}
+
+function setBossMode(mode) {
+  try {
+    world.setDynamicProperty(BOSS_PROP, mode);
+  } catch (e) {}
+}
+
+function bossModeLabel(mode) {
+  if (mode === "off") return "No boss (calm dreams)";
+  if (mode === "random") return "Surprise me!";
+  const def = BOSSES[parseInt(mode)];
+  return def ? def.name : "No boss";
+}
+
+function bossDef() {
+  return game && game.boss ? BOSSES[game.boss.idx] : null;
+}
+
+// The closest player who is actually climbing (inside the region).
+function nearestClimber() {
+  if (!game) return null;
+  let best = null;
+  let bestD = Infinity;
+  for (const p of world.getAllPlayers()) {
+    const px = Math.floor(p.location.x);
+    const pz = Math.floor(p.location.z);
+    if (!inRegion(px, Math.max(Math.floor(p.location.y), game.baseY), pz)) continue;
+    const d = Math.abs(p.location.y - (game.boss ? game.boss.y : game.baseY));
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  }
+  return best;
+}
+
+function bossAnchor(target) {
+  let cx = game.x0 + game.width / 2;
+  if (target) cx = target.location.x;
+  cx = Math.min(Math.max(cx, game.x0 + 0.5), game.x0 + game.width - 0.5);
+  return { x: cx, y: game.boss.y, z: game.zWall + 1.5 };
+}
+
+function spawnBossEntity() {
+  const def = bossDef();
+  if (!def || !game) return;
+  despawnBoss(false);
+  try {
+    const e = overworld().spawnEntity(def.entity, bossAnchor(null));
+    e.nameTag = "§4" + def.name;
+    e.addTag("catherine_boss");
+    if (def.entity === "minecraft:sheep") {
+      try {
+        e.getComponent("minecraft:color").value = 15; // a black sheep
+      } catch (err) {}
+    }
+    bossId = e.id;
+  } catch (e) {}
+}
+
+function despawnBoss(poof) {
+  try {
+    for (const e of overworld().getEntities({ tags: ["catherine_boss"] })) {
+      if (poof) {
+        particlesAt(
+          Math.floor(e.location.x),
+          Math.floor(e.location.y),
+          Math.floor(e.location.z)
+        );
+      }
+      e.remove();
+    }
+  } catch (e) {}
+  bossId = null;
+}
+
+function bossAttack(def, target) {
+  const px = Math.floor(target.location.x);
+  const py = Math.floor(target.location.y - 0.01);
+  const pz = Math.floor(target.location.z);
+  const candidates = [];
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dy = -1; dy <= 2; dy++) {
+      for (let dz = -2; dz <= 2; dz++) {
+        const x = px + dx;
+        const y = py + dy;
+        const z = pz + dz;
+        if (!inRegion(x, y, z)) continue;
+        if (dx === 0 && dz === 0 && dy === -1) continue; // never right under the hooves
+        const b = getBlockSafe(x, y, z);
+        if (!b || !def.targets.includes(b.typeId)) continue;
+        if (isSupportingAPlayer(x, y, z)) continue;
+        candidates.push({ x, y, z, t: b.typeId });
+      }
+    }
+  }
+  if (candidates.length === 0) return;
+  candidates.sort(() => Math.random() - 0.5);
+  const picks = candidates.slice(0, def.count);
+
+  // Telegraph, then strike.
+  for (const c of picks) particlesAt(c.x, c.y, c.z);
+  soundAll("note.pling", { pitch: 0.5 });
+  for (const p of world.getAllPlayers()) {
+    try {
+      p.onScreenDisplay.setActionBar("§c" + def.name + " winds up an attack!");
+    } catch (e) {}
+  }
+  system.runTimeout(() => {
+    if (!game || !game.active || !game.boss) return;
+    let hit = false;
+    for (const c of picks) {
+      const b = getBlockSafe(c.x, c.y, c.z);
+      if (!b || b.typeId !== c.t) continue;
+      if (isSupportingAPlayer(c.x, c.y, c.z)) continue;
+      def.apply(c.x, c.y, c.z);
+      particlesAt(c.x, c.y, c.z);
+      hit = true;
+    }
+    if (hit) {
+      soundAll(def.sound);
+      markGravity();
+    }
+  }, 30);
+}
+
+function updateBoss() {
+  const def = bossDef();
+  if (!def) return;
+  const diffName = game.diff;
+
+  // Rise, and ride the crumble line upward.
+  if (tick >= bossNextRise) {
+    bossNextRise = tick + (BOSS_RISE_PERIOD[diffName] || 170);
+    game.boss.y = Math.min(game.boss.y + 1, game.baseY + game.height - 3);
+    saveState();
+  }
+  if (game.boss.y < game.crumbleY) game.boss.y = game.crumbleY;
+
+  // Keep the entity alive and clinging to the tower face.
+  let boss;
+  try {
+    boss = bossId ? world.getEntity(bossId) : undefined;
+  } catch (e) {}
+  if (!boss) {
+    try {
+      const found = overworld().getEntities({ tags: ["catherine_boss"] });
+      boss = found[0];
+      if (boss) bossId = boss.id;
+    } catch (e) {}
+    if (!boss) {
+      spawnBossEntity();
+      try {
+        boss = bossId ? world.getEntity(bossId) : undefined;
+      } catch (e) {}
+      if (!boss) return;
+    }
+  }
+  const target = nearestClimber();
+  const anchor = bossAnchor(target);
+  try {
+    if (target) boss.teleport(anchor, { facingLocation: target.location });
+    else boss.teleport(anchor);
+    boss.addEffect("regeneration", 100, { amplifier: 3, showParticles: false });
+  } catch (e) {}
+
+  if (tick >= bossNextRoar) {
+    bossNextRoar = tick + 300;
+    soundAll("mob.enderdragon.growl", { volume: 0.45, pitch: 0.7 });
+  }
+
+  // Caught by the boss? Only once both of you are properly climbing.
+  if (
+    target &&
+    game.boss.y > game.baseY + 2 &&
+    target.location.y > game.baseY + 1
+  ) {
+    const ddx = target.location.x - anchor.x;
+    const ddy = target.location.y - anchor.y;
+    const ddz = target.location.z - anchor.z;
+    if (Math.abs(ddx) < 1.4 && Math.abs(ddz) < 1.6 && ddy > -1 && ddy < 2.2) {
+      caught(target, def.name);
+      return;
+    }
+  }
+
+  if (target && tick >= bossNextAttack) {
+    bossNextAttack = tick + def.attackPeriod;
+    bossAttack(def, target);
+  }
+}
+
+function showBossSettings(player) {
+  const mode = getBossMode();
+  const form = new ActionFormData()
+    .title("🐑 Boss Settings")
+    .body(
+      "Should a nightmare chase you up the tower?\n" +
+        "§7Current: §f" +
+        bossModeLabel(mode) +
+        "§7\n\nBosses climb after you and attack the blocks around you. If one reaches you... baa-d news! Takes effect on your next climb."
+    )
+    .button("No Boss\n§7Calm dreams");
+  for (const b of BOSSES) form.button(b.name + "\n§7" + b.desc);
+  form.button("Surprise Me!\n§7A random boss every climb");
+  form
+    .show(player)
+    .then((res) => {
+      if (res.canceled) return;
+      let newMode;
+      if (res.selection === 0) newMode = "off";
+      else if (res.selection === BOSSES.length + 1) newMode = "random";
+      else newMode = String(res.selection - 1);
+      setBossMode(newMode);
+      player.playSound("random.orb");
+      player.sendMessage(
+        "§dBoss setting saved: §f" +
+          bossModeLabel(newMode) +
+          " §7(next climb)"
+      );
+    })
+    .catch(() => {});
+}
+
 // ---------- Menus ----------
 
 function showHelp(player) {
@@ -1697,6 +2040,7 @@ function showHelp(player) {
         "   §dPurpur§r is a mystery - step on it to reveal what it really is.\n" +
         "   §6Magma§r has spikes - sneak to tip-toe across.\n\n" +
         "§b6.§r §bGlowing landings§r are checkpoints. On Deep Sleep and NIGHTMARE the tower crumbles from below - climb faster than it falls!\n\n" +
+        "§b7.§r Feeling brave? Turn on a §4Boss§r in Boss Settings - it climbs after you and attacks the blocks around you. Reach the bell and the nightmare flees!\n\n" +
         "New to all this? Try the §eTechniques School§r in the Dream Compass menu. Good luck, little sheep. Baaa!"
     )
     .button1("Baaa! (Got it)")
@@ -1729,6 +2073,7 @@ function showMenu(player) {
     .button("Deep Sleep\n§7Gaps, special blocks, slow crumble")
     .button("NIGHTMARE\n§4Tall, tricky, fast crumble!")
     .button("Techniques School\n§7Learn the moves, one by one")
+    .button("Boss Settings\n§7Pick your nightmare (or none)")
     .button("How to Play")
     .button("Remove Tower");
 
@@ -1749,9 +2094,12 @@ function showMenu(player) {
           showSchool(player);
           break;
         case 4:
-          showHelp(player);
+          showBossSettings(player);
           break;
         case 5:
+          showHelp(player);
+          break;
+        case 6:
           removeBuild(false);
           break;
       }
@@ -1819,6 +2167,8 @@ world.beforeEvents.chatSend.subscribe((ev) => {
       buildTower(player, "nightmare");
     } else if (msg === "!school") {
       showSchool(player);
+    } else if (msg === "!boss") {
+      showBossSettings(player);
     } else if (msg === "!stop") {
       endGame("§7The nightmare pauses... for now.");
     } else if (msg === "!clean") {
@@ -1826,7 +2176,7 @@ world.beforeEvents.chatSend.subscribe((ev) => {
     } else if (msg === "!help") {
       player.sendMessage(
         "§d🐑 Commands: §f!climb easy§7, §f!climb§7, " +
-          "§f!climb nightmare§7, §f!school§7, §f!stop§7, §f!clean§7, §f!kit§7. " +
+          "§f!climb nightmare§7, §f!school§7, §f!boss§7, §f!stop§7, §f!clean§7, §f!kit§7. " +
           "Or just use the Dream Compass!"
       );
     } else {

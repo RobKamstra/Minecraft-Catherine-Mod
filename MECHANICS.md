@@ -54,7 +54,7 @@ Legend: ✅ implemented · 🟡 partial / adapted · ❌ not yet · ➖ intentio
 | 1 | Tower collapses from below as you climb | ✅ | Bottom layer crumbles on a timer (Normal/Nightmare) |
 | 2 | Reach the top to clear the stage | ✅ | Golden platform + bell, fireworks on victory |
 | 3 | Block gravity: blocks stay up only while an edge touches another block (the "Edge" principle — enables Toppler, Timber, Controlled Demolition, Bracing, Fall Dodger) | ✅ | Implemented: face **or edge** contact keeps a block up, the tower's back wall is the anchored core, unsupported blocks fall (whole structures collapse intact, one level per settle step) |
-| 4 | Boss chasing you up the tower with attacks | ❌ | Top of the v2 list |
+| 4 | Boss chasing you up the tower with attacks | ✅ | Optional & kid-configurable (Dream Compass → Boss Settings, off by default): four Catherine-homage bosses — The Grumpy Fist (smashes blocks to cracked), The Hungry Beast (eats blocks), The Frost Bride (freezes blocks to ice), Your Shadow (shuffles blocks) — plus random mode. The boss clings to the tower face, rises after you (riding the crumble line), telegraphs attacks on nearby blocks, and ends the climb if it reaches you; winning makes it flee |
 | 5 | Other climbers (sheep) on the tower | 🟡 | Named sheep spawn at the base; they don't actually climb/compete |
 | 6 | Stage items (Energy Drink = jump 2 up, Pillow = extra retry, etc.) | ❌ | Retries are already free; Energy Drink would be easy (jump boost pickup) |
 | 7 | Landings/checkpoints between stages | ✅ | Glowing sea-lantern landings every 8 levels; the nightmare returns you to your highest landing |

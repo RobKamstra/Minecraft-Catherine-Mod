@@ -27,6 +27,7 @@ away beneath you. With sheep, of course. Baaa!
 | Mystery blocks hide their true form | **Purpur blocks** morph into a random block type underfoot |
 | Trap blocks deploy spikes | **Magma blocks** (kid-gentle): spikes shove you off — sneak to tip-toe across |
 | The tower collapses from below as you climb | Bottom layers crumble away on a timer (Normal & Nightmare) |
+| A nightmare boss chases you up every stage | **Optional, kid-configurable bosses** (off by default): The Grumpy Fist smashes blocks, The Hungry Beast eats them, The Frost Bride freezes them, Your Shadow shuffles them — or "Surprise Me!". They climb after you with telegraphed attacks; reach the bell and the nightmare flees |
 | Landings with checkpoints | Glowing **sea-lantern landings** every 8 levels — the nightmare returns you to your highest one |
 | Techniques taught at the Stray Sheep | **Techniques School** in the Dream Compass menu: 9 playable mini-lessons, from Step Up to Toppler |
 | Reach the top to survive the night | Reach the **golden platform and bell** — fireworks, your climb time and move count! |
@@ -55,8 +56,13 @@ Three difficulties from the in-game menu:
    to climb up, or **sneak** to let go.
 5. Reach the golden platform at the top to escape the nightmare!
 
+Want a boss? Open **Boss Settings** in the Dream Compass menu and pick
+your nightmare — or leave it off for calm dreams. The setting is saved
+per world and applies to the next climb, so kids can configure it
+themselves.
+
 Chat commands also work: `!climb easy`, `!climb`, `!climb nightmare`,
-`!stop`, `!clean` (remove the tower), `!kit`, `!help`.
+`!school`, `!boss`, `!stop`, `!clean` (remove the tower), `!kit`, `!help`.
 
 **Recommended world settings:** Survival or Creative, difficulty *Peaceful*,
 and the *Keep Inventory* toggle on — falling is part of the game, dying to
